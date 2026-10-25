@@ -100,19 +100,19 @@
     <style>
         :root {
             /* Deep indigo-purple palette */
-            --bg:            #1a1535;
-            --card:          #221b47;
-            --card-raised:   #2c2258;
-            --header:        #1e1840;
-            --border:        #3e3470;
-            --border-soft:   #332a5e;
-            --accent:        #a78bfa;
-            --accent-dim:    #7c5cf0;
-            --accent-grad:   linear-gradient(135deg, #8b6ff2 0%, #b79bff 100%);
-            --accent-text:   #dccdfc;
-            --text:          #f2eefc;
-            --muted:         #aba3cf;
-            --dim:           #221b47;
+            --bg:            #130d2e;
+            --card:          #1d1442;
+            --card-raised:   #2a1d62;
+            --header:        #170f38;
+            --border:        #5b45b0;
+            --border-soft:   #44348c;
+            --accent:        #8b5cf6;
+            --accent-dim:    #6d28d9;
+            --accent-grad:   linear-gradient(135deg, #5b21b6 0%, #7c3aed 100%);
+            --accent-text:   #c4b5fd;
+            --text:          #ffffff;
+            --muted:         #c2bbea;
+            --dim:           #1d1442;
         }
 
         * {
@@ -206,7 +206,7 @@
             border: none;
             border-radius: 10px;
             background: var(--accent-grad);
-            color: #f5f3ff;
+            color: #ffffff;
             font-weight: 600;
             cursor: pointer;
             font-family: 'DM Sans', sans-serif;
@@ -217,7 +217,7 @@
             button:hover {
                 filter: brightness(1.08);
                 transform: translateY(-2px);
-                box-shadow: 0 10px 24px rgba(124, 92, 240, 0.35);
+                box-shadow: 0 10px 24px rgba(91, 33, 182, 0.55);
             }
 
             button:active {
@@ -283,7 +283,7 @@
             inset: 0;
             z-index: -1;
             background:
-                linear-gradient(180deg, rgba(20,15,45,0.78) 0%, rgba(26,21,53,0.62) 45%, rgba(15,10,32,0.94) 100%);
+                linear-gradient(180deg, rgba(19,10,50,0.88) 0%, rgba(26,12,68,0.78) 45%, rgba(12,6,32,0.97) 100%);
         }
 
         .hero::after {
@@ -292,7 +292,7 @@
             inset: 0;
             z-index: -1;
             pointer-events: none;
-            background: radial-gradient(circle at 50% 15%, rgba(167,139,250,0.22), transparent 60%);
+            background: radial-gradient(circle at 50% 15%, rgba(109,40,217,0.35), transparent 60%);
         }
 
         .hero-eyebrow, .hero-title, .hero-sub, .hero-cta, .hero-stats {
@@ -317,8 +317,8 @@
 
         .hero-eyebrow {
             display: inline-block;
-            background: rgba(143,126,224,0.15);
-            border: 1px solid rgba(143,126,224,0.4);
+            background: rgba(109,40,217,0.45);
+            border: 1px solid rgba(139,92,246,0.85);
             border-radius: 20px;
             padding: 6px 16px;
             font-size: 12.5px;
@@ -337,7 +337,7 @@
         .hero-sub {
             max-width: 600px;
             margin: 0 auto 34px;
-            color: #d6d0ea;
+            color: #ece8fa;
             font-size: 1.12rem;
             line-height: 1.65;
         }
@@ -367,7 +367,7 @@
         #install-btn {
             display: none;
             background: transparent;
-            border: 1px solid rgba(255,255,255,0.4);
+            border: 1px solid rgba(255,255,255,0.6);
             color: var(--text);
         }
 
@@ -391,7 +391,7 @@
 
         .hero-stat-label {
             font-size: 0.75rem;
-            color: #c0b8e6;
+            color: #d4cdf5;
             letter-spacing: 0.08em;
             text-transform: uppercase;
             margin-top: 7px;
@@ -399,7 +399,7 @@
 
         .hero-divider {
             width: 1px;
-            background: rgba(255,255,255,0.18);
+            background: rgba(255,255,255,0.3);
         }
 
         /* ── PHOTO STRIP — continuous scrolling gallery of real listing photos ── */
@@ -429,12 +429,12 @@
             border: 1px solid var(--border-soft);
             flex-shrink: 0;
             transition: transform 0.4s ease, filter 0.4s ease;
-            filter: saturate(0.94);
+            filter: saturate(1.12);
         }
 
             .photo-strip img:hover {
                 transform: scale(1.045) translateY(-3px);
-                filter: saturate(1.08);
+                filter: saturate(1.25);
                 box-shadow: 0 14px 30px rgba(0,0,0,0.35);
             }
 
@@ -494,7 +494,7 @@
             height: 40px;
             margin: 0 auto 14px;
             background: var(--accent-grad);
-            color: #f5f3ff;
+            color: #ffffff;
             border-radius: 50%;
             display: flex;
             align-items: center;
@@ -617,7 +617,7 @@
         .popup-overlay {
             position: fixed;
             inset: 0;
-            background: rgba(8,6,14,0.65);
+            background: rgba(6,3,18,0.8);
             display: none;
             align-items: center;
             justify-content: center;
@@ -736,7 +736,7 @@
             padding: 4px 12px;
             font-size: 0.72rem;
             font-weight: 600;
-            color: #f5f3ff;
+            color: #ffffff;
         }
 
         /* ── FOOTER ── */
