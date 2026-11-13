@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -301,6 +301,109 @@
                 opacity: 0.6;
                 cursor: not-allowed;
             }
+
+        /* ── PROPERTY ACTIONS: View / Share ── */
+        .prop-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+        }
+
+        .act-btn {
+            flex: 1;
+            min-width: 90px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 9px 12px;
+            border-radius: 8px;
+            border: 1px solid indigo;
+            background: white;
+            color: indigo;
+            font-size: 13px;
+            font-weight: 700;
+            font-family: Arial;
+            cursor: pointer;
+            text-decoration: none;
+            transition: opacity 0.2s;
+        }
+
+            .act-btn.primary {
+                background: indigo;
+                color: white;
+            }
+
+            .act-btn:hover {
+                opacity: 0.85;
+            }
+
+            .act-btn svg {
+                width: 15px;
+                height: 15px;
+                stroke: currentColor;
+                fill: none;
+                stroke-width: 2;
+                stroke-linecap: round;
+                stroke-linejoin: round;
+                flex-shrink: 0;
+            }
+
+        /* ── VIEWS FOR THE LAST FEW DAYS ── */
+        .views-box {
+            margin-top: 12px;
+            border-top: 1px solid #f1f5f9;
+            padding-top: 10px;
+        }
+
+        .views-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 13px;
+            color: #555;
+        }
+
+            .views-head strong {
+                font-size: 16px;
+                color: #1e293b;
+            }
+
+            .views-head select {
+                padding: 4px 8px;
+                border: 1px solid #ddd;
+                border-radius: 6px;
+                font-size: 12px;
+                background: white;
+                color: #555;
+            }
+
+        .views-bars {
+            display: flex;
+            align-items: flex-end;
+            gap: 2px;
+            height: 38px;
+            margin-top: 8px;
+        }
+
+            .views-bars span {
+                flex: 1;
+                min-width: 2px;
+                background: #c7d2fe;
+                border-radius: 2px 2px 0 0;
+            }
+
+                .views-bars span.today {
+                    background: indigo;
+                }
+
+        .views-note {
+            font-size: 11px;
+            color: #94a3b8;
+            margin-top: 4px;
+        }
 
         /* ── TABS ── */
         .tab-bar {
@@ -688,6 +791,82 @@
         }
         }
 
+        // ── PROPERTY ACTIONS: view page, share link, views in the last days ──
+        const API_BASE   = "https://qeja-backend-azkf.onrender.com";
+        const ICON_EYE   = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
+        const ICON_SHARE = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>`;
+
+        let myProps    = {};     // property id -> property
+        let viewsData  = null;   // { dates: [...30], views: { [propertyId]: { total, daily: [...30] } } }
+        const viewsRange = {};   // property id -> 7 | 14 | 30
+
+        function esc(s) {
+        return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+        }
+
+        // The property's own public page (title + location + description for SEO)
+        function pageUrlFor(p) { return p.page_url || `${API_BASE}/p/${p.id}`; }
+
+        async function shareProperty(id, btn) {
+        const p = myProps[id];
+        if (!p) return;
+        const url  = pageUrlFor(p);
+        const text = `${p.title}${p.location ? " in " + p.location : ""} – Ksh ${p.price}/month on QejaConnect`;
+
+        if (navigator.share) {
+        try {
+        await navigator.share({ title: p.title, text, url });
+        return;
+        } catch (err) {
+        if (err && err.name === "AbortError") return; // person closed the share sheet
+        }
+        }
+        try {
+        await navigator.clipboard.writeText(url);
+        const original = btn.innerHTML;
+        btn.textContent = "Link copied ✓";
+        setTimeout(() => { btn.innerHTML = original; }, 2000);
+        } catch {
+        prompt("Copy this link to share:", url);
+        }
+        }
+
+        function setViewsRange(id, days) {
+        viewsRange[id] = Number(days) || 7;
+        renderViews(id);
+        }
+
+        function renderViews(id) {
+        const box = document.getElementById("views-" + id);
+        if (!box) return;
+
+        if (!viewsData) {
+        box.innerHTML = `<div class="views-note">Views are unavailable right now.</div>`;
+        return;
+        }
+
+        const days  = viewsRange[id] || 7;
+        const entry = viewsData.views[id];
+        const daily = entry ? entry.daily.slice(-days) : new Array(days).fill(0);
+        const dates = viewsData.dates.slice(-days);
+        const total = daily.reduce((a, b) => a + b, 0);
+        const max   = Math.max(1, ...daily);
+
+        box.innerHTML = `
+        <div class="views-head">
+        <span>${ICON_EYE} <strong>${total}</strong> view${total === 1 ? "" : "s"} in the last</span>
+        <select onchange="setViewsRange(${id}, this.value)" aria-label="Choose how many days of views to show">
+        ${[7, 14, 30].map(d => `<option value="${d}" ${d === days ? "selected" : ""}>${d} days</option>`).join("")}
+        </select>
+        </div>
+        <div class="views-bars">
+        ${daily.map((v, i) => `<span class="${i === daily.length - 1 ? "today" : ""}" style="height:${v ? Math.max(8, Math.round(v / max * 100)) : 2}%" title="${esc(dates[i])}: ${v} view${v === 1 ? "" : "s"}"></span>`).join("")}
+        </div>
+        ${total === 0 ? `<div class="views-note">No views yet. Share the link to get people looking.</div>` : ""}`;
+        }
+
         async function loadMyProperties() {
         const container = document.getElementById("myProperties");
         if (!userId || !token) {
@@ -695,6 +874,12 @@
         return;
         }
         try {
+        // Start the views request alongside the properties request; a failure there never blocks the cards.
+        const viewsPromise = fetch(
+        `${API_BASE}/landlord-property-views/${userId}?days=30`,
+        { headers: { "Authorization": "Bearer " + token } }
+        ).then(r => r.json()).then(d => (d && d.success ? d : null)).catch(() => null);
+
         const res = await fetch(
         `https://qeja-backend-azkf.onrender.com/landlord-properties/${userId}`,
         { headers: { "Authorization": "Bearer " + token } }
@@ -705,6 +890,9 @@
         container.innerHTML = `<div class="empty">No properties listed yet. Click "+ Add Property" to get started.</div>`;
         return;
         }
+
+        myProps = {};
+        data.properties.forEach(p => { myProps[p.id] = p; });
 
         const now = new Date();
 
@@ -728,20 +916,37 @@
         ? `<br><button class="relist-btn" onclick="renewProperty(${p.id}, ${unitCount}, this)"><svg class="qi"><use href="icons.svg#refresh"/></svg> Renew Listing (KSh ${95 * unitCount})</button>`
         : "";
 
+        // View / Share only make sense while the listing is live; an expired
+        // listing's page is not public until it is renewed.
+        // ?preview=1 keeps the landlord's own look from counting as a view.
+        const actions = isExpired ? "" : `
+        <div class="prop-actions">
+        <a class="act-btn primary" href="${esc(pageUrlFor(p))}?preview=1" target="_blank" rel="noopener">${ICON_EYE} View</a>
+        <button class="act-btn" type="button" onclick="shareProperty(${p.id}, this)">${ICON_SHARE} Share</button>
+        </div>`;
+
+        const viewsBox = `<div class="views-box" id="views-${p.id}"><div class="views-note">Loading views…</div></div>`;
+
         return `
         <div class="prop-card ${isExpired ? "inactive" : ""}">
         ${badge}
-        <h3>${p.title}</h3>
+        <h3>${esc(p.title)}</h3>
         <div class="prop-meta">
-        <div class="prop-row"><svg class="qi"><use href="icons.svg#coins"/></svg> <strong class="prop-price">${p.price}</strong></div>
-        <div class="prop-row"><svg class="qi"><use href="icons.svg#pin"/></svg> ${p.location}</div>
+        <div class="prop-row"><svg class="qi"><use href="icons.svg#coins"/></svg> <strong class="prop-price">${esc(p.price)}</strong></div>
+        <div class="prop-row"><svg class="qi"><use href="icons.svg#pin"/></svg> ${esc(p.location)}</div>
         </div>
-        <span class="prop-type">${p.type}</span>
+        <span class="prop-type">${esc(p.type)}</span>
+        ${actions}
+        ${viewsBox}
         ${expiryLine}
         ${relistBtn}
         </div>`;
         }).join("") +
         `</div>`;
+
+        // Fill in the views panels once the numbers arrive
+        viewsData = await viewsPromise;
+        data.properties.forEach(p => renderViews(p.id));
 
         } catch (err) {
         console.error("loadMyProperties error:", err);

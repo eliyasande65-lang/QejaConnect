@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -500,6 +500,46 @@
                 background: darkviolet;
             }
 
+        /* "View Details" is now a real link to the property's own SEO page */
+        a.view-btn {
+            display: block;
+            text-align: center;
+            text-decoration: none;
+        }
+
+        .property-info h3 a,
+        .property-card .card-img-link {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        .property-info h3 a {
+            color: indigo;
+        }
+
+            .property-info h3 a:hover {
+                text-decoration: underline;
+            }
+
+        .property-card .card-img-link {
+            display: block;
+        }
+
+        .property-info p.prop-excerpt {
+            color: #555;
+            font-size: 14px;
+            line-height: 1.5;
+            margin: 8px 0;
+        }
+
+        body.dark .property-info h3 a {
+            color: #c084fc;
+        }
+
+        body.dark .property-info p.prop-excerpt {
+            color: #ccc;
+        }
+
         /* ── POPUP ── */
         .popup-container {
             position: fixed;
@@ -848,6 +888,64 @@
 
         body.dark .update-cta-btn {
             background: #312e81;
+        }
+
+        /* ── BRIEF UPDATE CARDS (title + short snippet + button to its own page) ── */
+        .update-card.brief {
+            padding: 14px 16px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+            .update-card.brief .update-meta-row {
+                margin: 0;
+            }
+
+            .update-card.brief .update-date {
+                color: #999;
+            }
+
+            .update-card.brief h3 {
+                margin: 2px 0 0;
+                font-size: 1rem;
+                line-height: 1.3;
+            }
+
+                .update-card.brief h3 a {
+                    color: indigo;
+                    text-decoration: none;
+                }
+
+                    .update-card.brief h3 a:hover {
+                        text-decoration: underline;
+                    }
+
+            .update-card.brief p {
+                margin: 0;
+                color: #555;
+                font-size: 13px;
+                line-height: 1.5;
+            }
+
+            .update-card.brief .update-cta-btn {
+                align-self: flex-start;
+                margin-top: 6px;
+            }
+
+            /* badge colours tuned for a white card (the old banner was dark) */
+            .update-card.brief .badge-announcement { background: #e0e7ff; color: #4338ca; }
+            .update-card.brief .badge-maintenance  { background: #ffedd5; color: #c2410c; }
+            .update-card.brief .badge-alert        { background: #fee2e2; color: #b91c1c; }
+            .update-card.brief .badge-feature      { background: #d1fae5; color: #047857; }
+            .update-card.brief .badge-promotion    { background: #ede9fe; color: #6d28d9; }
+
+        body.dark .update-card.brief h3 a {
+            color: #c084fc;
+        }
+
+        body.dark .update-card.brief p {
+            color: #ccc;
         }
 
         /* ── SECTION LABEL for updates strip ── */
@@ -1392,18 +1490,44 @@
 
     <!-- ── FILTER / SORT LOGIC ─────────────────────────── -->
     <script>
+        const API_BASE = "https://qeja-backend-azkf.onrender.com";
+
         let allProperties = [];
         let activeLocation = "all";
+        let activeSearch   = "";
         let sortByBooked   = false;
+
+        // Escapes text before it goes into innerHTML / attributes
+        function esc(s) {
+        return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+        }
+
+        // Shortens text at a word boundary
+        function excerpt(s, max) {
+        const t = String(s == null ? "" : s).replace(/\s+/g, " ").trim();
+        if (t.length <= max) return t;
+        return t.slice(0, max).replace(/\s+\S*$/, "") + "…";
+        }
+
+        // Each property / update has its own SEO page served by the backend.
+        // page_url comes from the API; the fallback just redirects to the canonical slug.
+        function propertyPageHref(p) { return p.page_url || `${API_BASE}/p/${p.id}`; }
+        function updatePageHref(u)   { return u.page_url || `${API_BASE}/u/${u.id}`; }
 
         function buildLocationFilters() {
         const container = document.getElementById("locationFilters");
         const locations = [...new Set(allProperties.map(p => p.location).filter(Boolean))].sort();
 
-        container.innerHTML = `<button class="filter-chip active" data-location="all" onclick="setLocationFilter('all')">All Locations</button>`;
-        locations.forEach(loc => {
-        const safe = loc.replace(/'/g, "\\'");
-        container.innerHTML += `<button class="filter-chip" data-location="${loc}" onclick="setLocationFilter('${safe}')">${loc}</button>`;
+        container.innerHTML = "";
+        [["all", "All Locations"], ...locations.map(l => [l, l])].forEach(([value, text]) => {
+        const btn = document.createElement("button");
+        btn.className = "filter-chip" + (value === activeLocation ? " active" : "");
+        btn.dataset.location = value;
+        btn.textContent = text;
+        btn.addEventListener("click", () => setLocationFilter(value));
+        container.appendChild(btn);
         });
         }
 
@@ -1421,11 +1545,48 @@
         renderProperties();
         }
 
+        // Injects a schema.org ItemList of the listed properties so search
+        // engines see a crawlable index that points at every property page.
+        function injectItemListSchema(list) {
+        let el = document.getElementById("itemListLd");
+        if (!el) {
+        el = document.createElement("script");
+        el.type = "application/ld+json";
+        el.id = "itemListLd";
+        document.head.appendChild(el);
+        }
+        el.textContent = JSON.stringify({
+        "@context": "https://schema.org",
+        "@type": "ItemList",
+        itemListElement: list.slice(0, 30).map((p, i) => ({
+        "@type": "ListItem",
+        position: i + 1,
+        url: propertyPageHref(p),
+        name: p.location ? `${p.title} in ${p.location}` : p.title
+        }))
+        }).replace(/</g, "\\u003c");
+        }
+
         function renderProperties(searchText) {
   const grid  = document.getElementById("propertyGrid");
   const count = document.getElementById("resultsCount");
   let list    = [...allProperties];
-  // ... your existing filter logic ...
+
+  // Search text is remembered so choosing a chip / sort keeps it applied.
+  // searchProperty() passes text; any other call re-uses the last search.
+  if (typeof searchText === "string") activeSearch = searchText.trim();
+
+  if (activeLocation !== "all") {
+    list = list.filter(p => p.location === activeLocation);
+  }
+  if (activeSearch) {
+    const q = activeSearch.toLowerCase();
+    list = list.filter(p => [p.location, p.title, p.description, p.type]
+      .some(v => String(v || "").toLowerCase().includes(q)));
+  }
+  if (sortByBooked) {
+    list.sort((a, b) => (b.booking_count || 0) - (a.booking_count || 0));
+  }
 
   grid.innerHTML = "";
   count.textContent = `${list.length} propert${list.length === 1 ? 'y' : 'ies'} found`;
@@ -1437,34 +1598,27 @@
 
   const myId = getLoggedInUserId();
 
-  list.forEach((property) => {
-    const own = myId && property.landlord_id != null && String(property.landlord_id) === myId;
-    grid.innerHTML += `
+  grid.innerHTML = list.map((property) => {
+    const own  = myId && property.landlord_id != null && String(property.landlord_id) === myId;
+    const href = esc(propertyPageHref(property));
+    const alt  = esc(property.location ? `${property.title} in ${property.location}` : property.title);
+    return `
     <div class="property-card">
-      <img src="${property.image_url}" />
+      <a class="card-img-link" href="${href}"><img src="${esc(property.image_url)}" alt="${alt}" loading="lazy" /></a>
       <div class="property-info">
-        <h3>${property.title}</h3>
-        <div class="price">Ksh ${property.price}</div>
-        <div class="location">${property.location}</div>
-        <p>${property.description}</p>
-        <a href="landlord-profile.html?id=${property.landlord_id}&who=${encodeURIComponent(property.landlord_name || '')}">
-          <small>Posted by: ${property.landlord_name || "Unknown"}</small>
+        <h3><a href="${href}">${esc(property.title)}</a></h3>
+        <div class="price">Ksh ${esc(property.price)}</div>
+        <div class="location">${esc(property.location)}</div>
+        <p class="prop-excerpt">${esc(excerpt(property.description, 140))}</p>
+        <a href="landlord-profile.html?id=${encodeURIComponent(property.landlord_id)}&who=${encodeURIComponent(property.landlord_name || '')}">
+          <small>Posted by: ${esc(property.landlord_name || "Unknown")}</small>
         </a>
         ${own ? `<span class="booked-tag" style="color:#b8720b;">${qcIcon('bookmark')} This is your listing</span>` : ''}
         ${sortByBooked ? `<span class="booked-tag">${qcIcon('flame')} ${property.booking_count || 0} booking${(property.booking_count || 0) === 1 ? '' : 's'}</span>` : ''}
-        <button class="view-btn" data-property-id="${property.id}">View Details</button>
+        <a class="view-btn" href="${href}">View Details</a>
       </div>
     </div>`;
-  });
-
-  // Attach click handlers after render — no inline JSON in HTML at all
-  grid.querySelectorAll('.view-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const id = btn.getAttribute('data-property-id');
-      const property = allProperties.find(p => String(p.id) === String(id));
-      if (property) openPopup(property);
-    });
-  });
+  }).join("");
 }
     </script>
 
@@ -1482,20 +1636,18 @@
         const label = u.type ? u.type.charAt(0).toUpperCase() + u.type.slice(1) : "Announcement";
         const dateStr = new Date(u.created_at).toLocaleDateString("en-KE", { day:"numeric", month:"short", year:"numeric" });
 
+        // Brief card: badge + date, title, one short snippet and a button.
+        // The full text (and image / call-to-action link) lives on the update's own page.
+        const href = esc(updatePageHref(u));
         return `
-        <div class="update-card">
-        <div class="update-card-banner">
+        <div class="update-card brief">
         <div class="update-meta-row">
-        <span class="update-type-badge ${meta.badge}">${qcIcon(meta.icon)} ${label}</span>
-        <span class="update-date" style="color:#94a3b8;">${dateStr}</span>
+        <span class="update-type-badge ${meta.badge}">${qcIcon(meta.icon)} ${esc(label)}</span>
+        <span class="update-date">${dateStr}</span>
         </div>
-        ${u.image_url ? `<img src="${u.image_url}" alt="${u.title}">` : ""}
-        </div>
-        <div class="update-card-body">
-        <h3>${u.title}</h3>
-        <p>${u.body.length > 160 ? u.body.slice(0, 160) + "…" : u.body}</p>
-        ${u.cta_url ? `<a class="update-cta-btn" href="${u.cta_url}" target="_blank">${u.cta_label || "Learn more"} ${qcIcon('arrow-up-right')}</a>` : ""}
-        </div>
+        <h3><a href="${href}">${esc(u.title)}</a></h3>
+        <p>${esc(excerpt(u.body, 90))}</p>
+        <a class="update-cta-btn" href="${href}">Read more ${qcIcon('arrow-up-right')}</a>
         </div>`;
         }
 
@@ -1532,8 +1684,24 @@
         // ── Render properties (with filters/sort) ─────────────
         if (propsData.success && propsData.properties.length) {
         allProperties = propsData.properties;
+
+        // Deep links from the property / update pages:
+        //   home.html?location=Juja     → pre-select that location chip
+        //   home.html?property=12       → open that property's message/book popup
+        const params  = new URLSearchParams(location.search);
+        const wantLoc = params.get("location");
+        if (wantLoc && allProperties.some(p => p.location === wantLoc)) activeLocation = wantLoc;
+
         buildLocationFilters();
         renderProperties();
+        injectItemListSchema(allProperties);
+
+        const wantId = params.get("property");
+        if (wantId) {
+        const target = allProperties.find(p => String(p.id) === String(wantId));
+        if (target) openPopup(target);
+        else showToast("That listing is no longer available.", "error");
+        }
         } else {
         grid.innerHTML = `<p style="text-align:center;color:#999;padding:40px;">No properties available right now.</p>`;
         document.getElementById("resultsCount").textContent = "";
