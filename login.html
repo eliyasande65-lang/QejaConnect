@@ -46,7 +46,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tenant Login · QejaConnect</title>
     <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/@simplewebauthn/browser/dist/bundle/index.umd.min.js"></script>
+    <script src="https://unpkg.com/@simplewebauthn/browser@13/dist/bundle/index.umd.min.js"></script>
 
     <style>
         :root {
@@ -785,118 +785,74 @@
             }
         });
 
-        // ── Modal: Yes ──────────────────────────────────────────────
+        // Forget setups saved in the old format so they can be offered again
+        const savedId = localStorage.getItem('webauthn_user_id');
+        if (savedId && savedId !== 'declined' && !localStorage.getItem('webauthn_role')) {
+            localStorage.removeItem('webauthn_user_id');
+        }
+
+        async function postJSON(path, body, token) {
+            const headers = { 'Content-Type': 'application/json' };
+            if (token) headers.Authorization = 'Bearer ' + token;
+            const res  = await fetch(API + path, { method: 'POST', headers, body: JSON.stringify(body) });
+            const data = await res.json();
+            if (!res.ok) throw Object.assign(new Error(data.message || 'Request failed'), { status: res.status });
+            return data;
+        }
+
+        // ── Modal: Yes ──
         document.getElementById('fp-yes-btn').addEventListener('click', async () => {
             const user = window._pendingUser;
             document.getElementById('fp-modal-overlay').classList.remove('active');
             showToast('Setting up fingerprint...', 'info', 10000);
 
-            const success = await registerFingerprint(
-                user.user.id,
-                user.user.fullname,
-                user.user.email
-            );
-
-            if (success) {
-                showToast('Fingerprint enabled! ', 'success');
+            try {
+                const optionsJSON = await postJSON('/auth/webauthn/register/start', {}, user.token);
+                const credential  = await SimpleWebAuthnBrowser.startRegistration({ optionsJSON });
+                await postJSON('/auth/webauthn/register/finish', { credential }, user.token);
+                localStorage.setItem('webauthn_user_id', String(user.user.id));
+                localStorage.setItem('webauthn_role', user.role);
+                showToast('Fingerprint enabled!', 'success');
                 setTimeout(() => redirectUser(user.role), 1500);
-            } else {
-                showToast('Fingerprint setup failed. Redirecting...', 'error');
-                setTimeout(() => redirectUser(user.role), 2500);
+            } catch (err) {
+                console.error('Fingerprint setup:', err);
+                showToast('Fingerprint setup failed: ' + err.message, 'error', 6000);
+                setTimeout(() => redirectUser(user.role), 4000);
             }
         });
 
-        // ── Modal: No ───────────────────────────────────────────────
+        // ── Modal: No ──
         document.getElementById('fp-no-btn').addEventListener('click', () => {
             localStorage.setItem('webauthn_user_id', 'declined');
             document.getElementById('fp-modal-overlay').classList.remove('active');
             redirectUser(window._pendingUser.role);
         });
 
-        // ── Register fingerprint (returns true/false) ───────────────
-        // Matches backend routes POST /auth/webauthn/register/start and
-        // /auth/webauthn/register/finish
-        async function registerFingerprint(userId, userName, userEmail) {
-            try {
-                const optRes = await fetch(`${API}/auth/webauthn/register/start`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ userId, userName, userEmail })
-                });
-
-                if (!optRes.ok) {
-                    const err = await optRes.json();
-                    showToast('Server: ' + (err.message || JSON.stringify(err)), 'error', 10000);
-                    console.error('Register start failed:', err);
-                    return false;
-                }
-
-                const options = await optRes.json();
-
-                const credential = await SimpleWebAuthnBrowser.startRegistration(options);
-
-                const verifyRes = await fetch(`${API}/auth/webauthn/register/finish`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ userId, credential })
-                });
-
-                const result = await verifyRes.json();
-
-                if (result.success) {
-                    localStorage.setItem('webauthn_user_id', String(userId));
-                    return true;
-                }
-
-                showToast('Server rejected credential: ' + (result.message || 'unknown error'), 'error', 10000);
-                return false;
-
-            } catch (err) {
-                showToast(err.name + ': ' + err.message, 'error', 10000);
-                console.error('Fingerprint registration error:', err.name, err.message);
-                return false;
-            }
-        }
-
-        // ── Fingerprint login ───────────────────────────────────────
-        // Matches backend routes POST /auth/webauthn/login/start and
-        // /auth/webauthn/login/finish
+        // ── Fingerprint login ──
         document.getElementById('fingerprint-btn').addEventListener('click', async () => {
             const userId = localStorage.getItem('webauthn_user_id');
-            if (!userId || userId === 'declined') return;
+            const role   = localStorage.getItem('webauthn_role');
+            if (!userId || userId === 'declined' || !role) return;
 
             showToast('Scanning fingerprint...', 'info', 8000);
-
             try {
-                const optRes = await fetch(`${API}/auth/webauthn/login/start`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ userId })
-                });
-                const options = await optRes.json();
+                const optionsJSON = await postJSON('/auth/webauthn/login/start', { userId, role });
+                const credential  = await SimpleWebAuthnBrowser.startAuthentication({ optionsJSON });
+                const data = await postJSON('/auth/webauthn/login/finish', { userId, role, credential });
 
-                const credential = await SimpleWebAuthnBrowser.startAuthentication(options);
-
-                const verifyRes = await fetch(`${API}/auth/webauthn/login/finish`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ userId, credential })
-                });
-
-                const data = await verifyRes.json();
-
-                if (data.success) {
-                    localStorage.setItem('token', data.token);
-                    localStorage.setItem('role', data.role);
-                    localStorage.setItem('loggedUser', JSON.stringify(data.user));
-                    showToast('Fingerprint verified! ', 'success');
-                    setTimeout(() => redirectUser(data.role), 1200);
-                } else {
-                    showToast(data.message || 'Fingerprint login failed', 'error');
-                }
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('role', data.role);
+                localStorage.setItem('loggedUser', JSON.stringify(data.user));
+                showToast('Fingerprint verified!', 'success');
+                setTimeout(() => redirectUser(data.role), 1200);
             } catch (err) {
-                console.error('Fingerprint login error:', err);
-                showToast('Fingerprint failed. Try your password.', 'error');
+                console.error('Fingerprint login:', err);
+                if (err.status === 404) {
+                    localStorage.removeItem('webauthn_user_id');
+                    localStorage.removeItem('webauthn_role');
+                    document.getElementById('fingerprint-btn').style.display = 'none';
+                }
+                showToast('Fingerprint sign-in failed. Use your password.', 'error');
             }
         });
 
