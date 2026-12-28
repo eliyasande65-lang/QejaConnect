@@ -29,7 +29,7 @@
         "#qc-ai-suggestions{padding:13px 13px 11px;background:#fff;border-bottom:1px solid #e8e8ee}" +
         "#qc-ai-suggestions-label{font-size:11px;font-weight:700;color:#777;text-transform:uppercase;letter-spacing:.07em;margin:0 0 9px}" +
         ".qc-prompt-list{display:flex;flex-wrap:wrap;gap:7px}" +
-        ".qc-prompt{border:1px solid #dcd9e8;background:#f8f7fc;color:#282044;border-radius:18px;padding:8px 11px;font:500 12px/1.3 inherit;cursor:pointer;text-align:left;transition:background .15s,border-color .15s}" +
+        ".qc-prompt{border:1px solid #dcd9e8;background:#f8f7fc;color:#282044;border-radius:18px;padding:8px 11px;font:inherit;font-size:12px;font-weight:500;line-height:1.3;cursor:pointer;text-align:left;transition:background .15s,border-color .15s}" +
         ".qc-prompt:hover{background:#eeeaf8;border-color:#9a8ebd}" +
         "#qc-ai-messages{flex:1;overflow-y:auto;padding:15px;background:#f8fafc;min-height:0}" +
         ".qc-message{margin-bottom:12px;max-width:88%;padding:12px;border-radius:15px;line-height:1.5;font-size:14px;white-space:pre-line;overflow-wrap:anywhere}" +
